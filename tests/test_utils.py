@@ -6,7 +6,7 @@ import tempfile
 import os
 from datetime import datetime
 
-from utils.logger import setup_logger, get_logger
+from utils.logger import setup_logger, logger
 from utils.parser import parse_diff, extract_function_names, extract_imports
 from utils.prompt_builder import build_prompt, build_analysis_prompt, build_security_prompt
 

@@ -31,4 +31,9 @@ def setup_logger(name: str) -> logging.Logger:
     return logger
 
 
+def get_logger(name: str = "code-guardian") -> logging.Logger:
+    """获取日志记录器实例"""
+    return setup_logger(name)
+
+
 logger = setup_logger("code-guardian")

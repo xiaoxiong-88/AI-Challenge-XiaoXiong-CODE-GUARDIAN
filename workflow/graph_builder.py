@@ -7,6 +7,10 @@ from agents.static_analyst import StaticAnalystAgent
 from agents.logic_reviewer import LogicReviewerAgent
 from agents.security_expert import SecurityExpertAgent
 from agents.synthesizer import SynthesizerAgent
+from agents.enhanced_hybrid_agent import EnhancedHybridAgent
+from services.traditional_scanner_service import TraditionalScannerService
+from services.mcp_tool_service import MCPToolService
+from services.vectordb_service import VectorDBService
 from utils.logger import logger
 
 
@@ -14,10 +18,18 @@ class ReviewGraphBuilder:
     """构建审查工作流图"""
 
     def __init__(self):
+        # 基础Agent（保持向后兼容）
         self.static_analyst = StaticAnalystAgent()
         self.logic_reviewer = LogicReviewerAgent()
         self.security_expert = SecurityExpertAgent()
         self.synthesizer = SynthesizerAgent()
+        
+        # 增强功能Agent
+        self.enhanced_hybrid_agent = EnhancedHybridAgent()
+        self.traditional_scanner = TraditionalScannerService()
+        self.mcp_tool_service = MCPToolService()
+        self.vector_db = VectorDBService()
+        
         self.logger = logger
 
     def build_graph(self):
@@ -29,6 +41,8 @@ class ReviewGraphBuilder:
         workflow.add_node("static_analysis", self.static_analysis_node)
         workflow.add_node("security_analysis", self.security_analysis_node)
         workflow.add_node("logic_review", self.logic_review_node)
+        workflow.add_node("enhanced_hybrid_analysis", self.enhanced_hybrid_analysis_node)
+        workflow.add_node("mcp_tools_analysis", self.mcp_tools_analysis_node)
         workflow.add_node("synthesize", self.synthesize_node)
 
         # 添加边
@@ -36,9 +50,13 @@ class ReviewGraphBuilder:
 
         workflow.add_edge("preprocess", "static_analysis")
         workflow.add_edge("preprocess", "security_analysis")
+        workflow.add_edge("preprocess", "enhanced_hybrid_analysis")
+        workflow.add_edge("preprocess", "mcp_tools_analysis")
 
         workflow.add_edge("static_analysis", "logic_review")
         workflow.add_edge("security_analysis", "logic_review")
+        workflow.add_edge("enhanced_hybrid_analysis", "logic_review")
+        workflow.add_edge("mcp_tools_analysis", "logic_review")
 
         workflow.add_edge("logic_review", "synthesize")
 
@@ -180,6 +198,7 @@ class ReviewGraphBuilder:
         try:
             agent_results = []
 
+            # 基础Agent结果
             if state.static_analysis_result:
                 agent_results.append(state.static_analysis_result)
 
@@ -188,6 +207,49 @@ class ReviewGraphBuilder:
 
             if state.logic_review_result:
                 agent_results.append(state.logic_review_result)
+
+            # 增强功能结果
+            if hasattr(state, 'enhanced_hybrid_result') and state.enhanced_hybrid_result:
+                agent_results.append(state.enhanced_hybrid_result)
+
+            if hasattr(state, 'mcp_tools_result') and state.mcp_tools_result:
+                # 转换MCP工具结果为标准格式
+                mcp_findings = []
+                if state.mcp_tools_result.get("results"):
+                    for tool_result in state.mcp_tools_result["results"]:
+                        if tool_result.success:
+                            # 将MCP工具结果转换为findings格式
+                            if tool_result.tool_name == "CodeMetricsAnalyzer":
+                                metrics = tool_result.result
+                                if metrics.get("cyclomatic_complexity", 0) > 10:
+                                    mcp_findings.append({
+                                        "type": "complexity",
+                                        "severity": "medium",
+                                        "message": f"高圈复杂度: {metrics.get('cyclomatic_complexity', 0)}",
+                                        "suggestion": "考虑重构以降低复杂度"
+                                    })
+                                if metrics.get("maintainability_index", 100) < 50:
+                                    mcp_findings.append({
+                                        "type": "maintainability",
+                                        "severity": "low",
+                                        "message": f"低可维护性指数: {metrics.get('maintainability_index', 0):.1f}",
+                                        "suggestion": "改进代码结构和文档"
+                                    })
+                            elif tool_result.tool_name == "FileSystemScanner":
+                                scan_data = tool_result.result
+                                if scan_data.get("total_files", 0) > 100:
+                                    mcp_findings.append({
+                                        "type": "architecture",
+                                        "severity": "low",
+                                        "message": f"大文件数量: {scan_data.get('total_files', 0)}",
+                                        "suggestion": "考虑模块化重构"
+                                    })
+                
+                agent_results.append({
+                    "tool_name": "MCPToolsService",
+                    "findings": mcp_findings,
+                    "summary": f"MCP工具分析完成，发现{len(mcp_findings)}个问题"
+                })
 
             result = await self.synthesizer.synthesize(agent_results)
             state.synthesis_result = result
@@ -201,6 +263,94 @@ class ReviewGraphBuilder:
         except Exception as e:
             self.logger.error(f"Error in synthesis: {str(e)}")
             state.synthesis_result = {"status": "error", "error": str(e)}
+
+        return state
+
+    async def enhanced_hybrid_analysis_node(self, state: ReviewState) -> ReviewState:
+        """增强型混合分析节点"""
+        self.logger.info("Running enhanced hybrid analysis...")
+
+        # 检查预处理是否有错误
+        if hasattr(state, 'error') and state.error:
+            self.logger.warning(f"Skipping enhanced hybrid analysis due to preprocessing error: {state.error}")
+            state.enhanced_hybrid_result = {
+                "findings": [],
+                "error": f"预处理失败: {state.error}"
+            }
+            return state
+
+        try:
+            # 提取代码内容用于分析
+            diff_content = state.diff
+            file_path = state.files[0].get("filename", "unknown") if state.files else "unknown"
+            
+            # 使用增强型混合分析Agent
+            context = {
+                "code_content": diff_content,
+                "file_path": file_path,
+                "pr_title": state.pr_title,
+                "pr_description": state.pr_description
+            }
+
+            result = await self.enhanced_hybrid_agent.analyze(context)
+            state.enhanced_hybrid_result = result
+
+            self.logger.info(f"Enhanced hybrid analysis complete: {len(result.get('recommendations', []))} recommendations")
+
+        except Exception as e:
+            self.logger.error(f"Error in enhanced hybrid analysis: {str(e)}")
+            state.enhanced_hybrid_result = {"findings": [], "error": str(e)}
+
+        return state
+
+    async def mcp_tools_analysis_node(self, state: ReviewState) -> ReviewState:
+        """MCP工具分析节点"""
+        self.logger.info("Running MCP tools analysis...")
+
+        # 检查预处理是否有错误
+        if hasattr(state, 'error') and state.error:
+            self.logger.warning(f"Skipping MCP tools analysis due to preprocessing error: {state.error}")
+            state.mcp_tools_result = {
+                "findings": [],
+                "error": f"预处理失败: {state.error}"
+            }
+            return state
+
+        try:
+            # 提取文件路径用于MCP工具分析
+            file_path = state.files[0].get("filename", "unknown") if state.files else "unknown"
+            
+            # 并行执行多个MCP工具
+            tool_configs = [
+                {
+                    "tool_name": "CodeMetricsAnalyzer",
+                    "params": {
+                        "file_path": file_path,
+                        "language": "python"
+                    }
+                },
+                {
+                    "tool_name": "FileSystemScanner",
+                    "params": {
+                        "path": ".",
+                        "recursive": False,
+                        "file_types": ["py"]
+                    }
+                }
+            ]
+
+            results = await self.mcp_tool_service.execute_multiple_tools(tool_configs)
+            state.mcp_tools_result = {
+                "results": results,
+                "success_count": len([r for r in results if r.success]),
+                "total_tools": len(results)
+            }
+
+            self.logger.info(f"MCP tools analysis complete: {state.mcp_tools_result['success_count']}/{state.mcp_tools_result['total_tools']} tools succeeded")
+
+        except Exception as e:
+            self.logger.error(f"Error in MCP tools analysis: {str(e)}")
+            state.mcp_tools_result = {"findings": [], "error": str(e)}
 
         return state
 

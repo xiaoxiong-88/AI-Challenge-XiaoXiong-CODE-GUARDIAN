@@ -3,10 +3,10 @@ from unittest.mock import Mock, patch, AsyncMock
 import json
 
 from agents.base_agent import BaseAgent
-from agents.static_analyst import StaticAnalyst
-from agents.logic_reviewer import LogicReviewer
-from agents.security_expert import SecurityExpert
-from agents.synthesizer import Synthesizer
+from agents.static_analyst import StaticAnalystAgent
+from agents.logic_reviewer import LogicReviewerAgent
+from agents.security_expert import SecurityExpertAgent
+from agents.synthesizer import SynthesizerAgent
 
 
 class TestBaseAgent:
@@ -42,13 +42,13 @@ class TestStaticAnalyst:
     
     def test_static_analyst_initialization(self):
         """测试静态分析Agent初始化"""
-        analyst = StaticAnalyst()
-        assert analyst.name == "static_analyst"
+        analyst = StaticAnalystAgent()
+        assert analyst.name == "Static Analyst"
     
     @pytest.mark.asyncio
     async def test_static_analyst_analyze_syntax_error(self, mock_llm_service):
         """测试语法错误检测"""
-        analyst = StaticAnalyst()
+        analyst = StaticAnalystAgent()
         analyst.set_services(mock_llm_service, Mock())
         
         code_with_error = '''
@@ -77,7 +77,7 @@ def missing_colon()
     @pytest.mark.asyncio
     async def test_static_analyst_analyze_import_error(self, mock_llm_service):
         """测试导入错误检测"""
-        analyst = StaticAnalyst()
+        analyst = StaticAnalystAgent()
         analyst.set_services(mock_llm_service, Mock())
         
         code_with_import_error = '''
@@ -109,7 +109,7 @@ def test():
     @pytest.mark.asyncio
     async def test_static_analyst_analyze_clean_code(self, mock_llm_service):
         """测试干净代码分析"""
-        analyst = StaticAnalyst()
+        analyst = StaticAnalystAgent()
         analyst.set_services(mock_llm_service, Mock())
         
         clean_code = '''
@@ -134,13 +134,13 @@ class TestLogicReviewer:
     
     def test_logic_reviewer_initialization(self):
         """测试逻辑审查Agent初始化"""
-        reviewer = LogicReviewer()
-        assert reviewer.name == "logic_reviewer"
+        reviewer = LogicReviewerAgent()
+        assert reviewer.name == "Logic Reviewer"
     
     @pytest.mark.asyncio
     async def test_logic_reviewer_analyze_infinite_loop(self, mock_llm_service):
         """测试无限循环检测"""
-        reviewer = LogicReviewer()
+        reviewer = LogicReviewerAgent()
         reviewer.set_services(mock_llm_service, Mock())
         
         code_with_loop = '''
@@ -170,7 +170,7 @@ def infinite_loop():
     @pytest.mark.asyncio
     async def test_logic_reviewer_analyze_performance_issue(self, mock_llm_service):
         """测试性能问题检测"""
-        reviewer = LogicReviewer()
+        reviewer = LogicReviewerAgent()
         reviewer.set_services(mock_llm_service, Mock())
         
         inefficient_code = '''
@@ -203,7 +203,7 @@ def bubble_sort(arr):
     @pytest.mark.asyncio
     async def test_logic_reviewer_analyze_with_context(self, mock_llm_service, mock_vectordb_service):
         """测试带上下文的逻辑分析"""
-        reviewer = LogicReviewer()
+        reviewer = LogicReviewerAgent()
         reviewer.set_services(mock_llm_service, mock_vectordb_service)
         
         code = '''
@@ -242,13 +242,13 @@ class TestSecurityExpert:
     
     def test_security_expert_initialization(self):
         """测试安全专家Agent初始化"""
-        expert = SecurityExpert()
-        assert expert.name == "security_expert"
+        expert = SecurityExpertAgent()
+        assert expert.name == "Security Expert"
     
     @pytest.mark.asyncio
     async def test_security_expert_analyze_sql_injection(self, mock_llm_service):
         """测试SQL注入检测"""
-        expert = SecurityExpert()
+        expert = SecurityExpertAgent()
         expert.set_services(mock_llm_service, Mock())
         
         vulnerable_code = '''
@@ -279,7 +279,7 @@ def get_user(username):
     @pytest.mark.asyncio
     async def test_security_expert_analyze_hardcoded_secrets(self, mock_llm_service):
         """测试硬编码密钥检测"""
-        expert = SecurityExpert()
+        expert = SecurityExpertAgent()
         expert.set_services(mock_llm_service, Mock())
         
         code_with_secrets = '''
@@ -317,7 +317,7 @@ def connect_to_api():
     @pytest.mark.asyncio
     async def test_security_expert_analyze_xss_vulnerability(self, mock_llm_service):
         """测试XSS漏洞检测"""
-        expert = SecurityExpert()
+        expert = SecurityExpertAgent()
         expert.set_services(mock_llm_service, Mock())
         
         vulnerable_code = '''
@@ -349,13 +349,13 @@ class TestSynthesizer:
     
     def test_synthesizer_initialization(self):
         """测试合成器Agent初始化"""
-        synthesizer = Synthesizer()
-        assert synthesizer.name == "synthesizer"
+        synthesizer = SynthesizerAgent()
+        assert synthesizer.name == "Synthesizer"
     
     @pytest.mark.asyncio
     async def test_synthesizer_synthesize_results(self, mock_llm_service):
         """测试结果合成"""
-        synthesizer = Synthesizer()
+        synthesizer = SynthesizerAgent()
         synthesizer.set_services(mock_llm_service, Mock())
         
         agent_results = {
@@ -415,7 +415,7 @@ class TestSynthesizer:
     @pytest.mark.asyncio
     async def test_synthesizer_empty_results(self, mock_llm_service):
         """测试空结果合成"""
-        synthesizer = Synthesizer()
+        synthesizer = SynthesizerAgent()
         synthesizer.set_services(mock_llm_service, Mock())
         
         agent_results = {}
@@ -451,9 +451,9 @@ def test_function():
         
         # 创建多个Agent
         agents = [
-            StaticAnalyst(),
-            LogicReviewer(),
-            SecurityExpert()
+            StaticAnalystAgent(),
+            LogicReviewerAgent(),
+            SecurityExpertAgent()
         ]
         
         # 设置服务

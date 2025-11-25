@@ -38,15 +38,11 @@ class VectorDBService:
         os.makedirs(self.db_path, exist_ok=True)
 
         try:
-            self.chroma_settings = Settings(
-                chroma_db_impl="duckdb+parquet",
-                persist_directory=self.db_path,
-                anonymized_telemetry=False,
-            )
-            self.client = chromadb.Client(self.chroma_settings)
+            # 使用新的ChromaDB API
+            self.client = chromadb.PersistentClient(path=self.db_path)
             self.pinecone_client = None
             self.pinecone_index = None
-            self.logger.info("ChromaDB initialized successfully")
+            self.logger.info("ChromaDB initialized successfully with new API")
         except Exception as e:
             self.logger.error(f"Failed to initialize ChromaDB: {str(e)}")
             self.client = None
@@ -286,6 +282,96 @@ class VectorDBService:
             self.logger.error(f"Failed to persist VectorDB: {str(e)}")
 
         return False
+    
+    def search_knowledge(self, query_text: str, top_k: int = 5) -> List[Dict[str, Any]]:
+        """搜索知识库"""
+        try:
+            if self.vectordb_type == "pinecone":
+                # 生成模拟查询向量
+                import random
+                query_embedding = [random.uniform(-1, 1) for _ in range(1024)]
+                
+                # 搜索Pinecone
+                results = self.pinecone_index.query(
+                    vector=query_embedding,
+                    top_k=top_k,
+                    include_metadata=True
+                )
+                
+                # 转换结果
+                matches = results.get("matches", [])
+                knowledge_results = []
+                
+                for match in matches:
+                    knowledge_results.append({
+                        "id": match.get("id", ""),
+                        "score": match.get("score", 0),
+                        "metadata": match.get("metadata", {})
+                    })
+                
+                return knowledge_results
+            else:
+                # ChromaDB搜索
+                if not self.client:
+                    return []
+                
+                # 确保知识库集合存在
+                try:
+                    collection = self.client.get_collection(name="knowledge_base")
+                except:
+                    # 如果集合不存在，创建它
+                    self.create_collection("knowledge_base")
+                    collection = self.client.get_collection(name="knowledge_base")
+                
+                # 执行搜索
+                results = collection.query(
+                    query_texts=[query_text],
+                    n_results=top_k
+                )
+                
+                # 转换结果
+                knowledge_results = []
+                if results and results.get('ids'):
+                    for i in range(len(results['ids'][0])):
+                        knowledge_results.append({
+                            "id": results['ids'][0][i],
+                            "score": 1.0 - (results['distances'][0][i] if results.get('distances') else 0),
+                            "metadata": results['metadatas'][0][i] if results.get('metadatas') else {}
+                        })
+                
+                return knowledge_results
+                
+        except Exception as e:
+            self.logger.error(f"Knowledge search failed: {str(e)}")
+            return []
+    
+    def test_connection(self) -> bool:
+        """测试连接"""
+        try:
+            if self.vectordb_type == "pinecone":
+                if self.pinecone_index:
+                    # 测试Pinecone连接
+                    stats = self.pinecone_index.describe_index_stats()
+                    return stats is not None
+                return False
+            else:
+                # 测试ChromaDB连接
+                if self.client:
+                    # 尝试获取或创建集合
+                    try:
+                        collection = self.client.get_collection(name="test_connection")
+                        return True
+                    except:
+                        # 如果集合不存在，尝试创建
+                        try:
+                            self.create_collection("test_connection")
+                            return True
+                        except:
+                            return False
+                return False
+        except Exception as e:
+            self.logger.error(f"Connection test failed: {str(e)}")
+            return False
 
 
 # 全局实例

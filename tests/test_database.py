@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from datetime import datetime
 
-from storage.database import init_db, get_db, Base, ReviewSession, ReviewResult
+from storage.database import init_db, get_db, Base, ReviewRecord, Feedback
 from config.settings import settings
 
 

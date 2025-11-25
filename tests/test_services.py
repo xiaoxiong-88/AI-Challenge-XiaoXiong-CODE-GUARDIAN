@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from services.llm_service import LLMService
-from services.github_service import GithubService
+from services.github_service import GitHubService
 from services.git_service import GitService
 from services.vectordb_service import VectorDBService
 
